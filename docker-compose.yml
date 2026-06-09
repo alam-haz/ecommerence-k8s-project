@@ -1,0 +1,52 @@
+version: "3.9"
+
+services:
+  postgres:
+    image: postgres:15-alpine
+    environment:
+      POSTGRES_USER: ecommerce
+      POSTGRES_PASSWORD: secret
+      POSTGRES_DB: ecommerce
+    ports:
+      - "5432:5432"
+    volumes:
+      - pg_data:/var/lib/postgresql/data
+      - ./database/schema.sql:/docker-entrypoint-initdb.d/01-schema.sql
+      - ./database/seed.sql:/docker-entrypoint-initdb.d/02-seed.sql
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ecommerce"]
+      interval: 10s
+      retries: 5
+
+  user-service:
+    build: ./services/user-service
+    ports:
+      - "8001:8000"
+    environment:
+      DATABASE_URL: postgresql://ecommerce:secret@postgres:5432/ecommerce
+    depends_on:
+      postgres:
+        condition: service_healthy
+
+  product-service:
+    build: ./services/product-service
+    ports:
+      - "8002:8000"
+    environment:
+      DATABASE_URL: postgresql://ecommerce:secret@postgres:5432/ecommerce
+    depends_on:
+      postgres:
+        condition: service_healthy
+
+  order-service:
+    build: ./services/order-service
+    ports:
+      - "8003:8000"
+    environment:
+      DATABASE_URL: postgresql://ecommerce:secret@postgres:5432/ecommerce
+    depends_on:
+      postgres:
+        condition: service_healthy
+
+volumes:
+  pg_data:
